@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ValuteSwap</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        body { background: #0f0f0f; color: white; font-family: Arial, sans-serif; margin: 0; padding: 15px; }
+        .container { max-width: 600px; margin: 0 auto; }
+        h1 { text-align: center; font-size: 26px; margin-bottom: 20px; }
+
+        .screen { display: none; }
+        .screen.active { display: block; }
+
+        .main-btn {
+            width: 100%;
+            height: 118px;
+            margin: 14px 0;
+            border: none;
+            border-radius: 22px;
+            font-size: 23px;
+            font-weight: bold;
+            color: white;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.4);
+        }
+        .btn-blue { background: linear-gradient(135deg, #3b82f6, #1e40af); }
+        .btn-green { background: linear-gradient(135deg, #10b981, #047857); }
+
+        .create-btn {
+            width: 100%;
+            height: 68px;
+            margin: 12px 0;
+            border: none;
+            border-radius: 16px;
+            font-size: 19px;
+            font-weight: bold;
+        }
+
+        input, textarea {
+            width: 100%;
+            padding: 22px 18px;
+            margin: 12px 0;
+            background: #1f1f1f;
+            border: none;
+            border-radius: 16px;
+            color: white;
+            font-size: 19px;
+        }
+        textarea { min-height: 170px; resize: none; }
+
+        .order { 
+            background: #242424; 
+            padding: 14px; 
+            border-radius: 14px; 
+            margin-bottom: 12px; 
+            cursor: pointer; 
+        }
+
+        .bottom-nav {
+            position: fixed;
+            bottom: 0; left: 0; right: 0;
+            background: #1a1a1a;
+            display: flex;
+            justify-content: space-around;
+            padding: 10px 0 6px;
+            border-top: 1px solid #333;
+        }
+        .nav-item { text-align: center; color: #aaa; font-size: 13px; }
+        .nav-item.active { color: #22c55e; }
+    </style>
+</head>
+<body>
+    <div class="container">
+
+        <!-- Главная -->
+        <div id="main-screen" class="screen active">
+            <h1>💱 ValuteSwap</h1>
+            <button class="main-btn btn-blue" onclick="showCreateScreen('rub')">Продать ₽ → €</button>
+            <button class="main-btn btn-green" onclick="showCreateScreen('eur')">Продать € → ₽</button>
+        </div>
+
+        <!-- Создать объявление -->
+        <div id="create-screen" class="screen">
+            <button onclick="switchScreen('main')" style="background:none;border:1px solid #555;color:#aaa;padding:8px 16px;border-radius:10px;">← Назад</button>
+            <h1 id="create-title">Создать объявление</h1>
+            <label id="amount-label">Сумма продажи:</label>
+            <input type="number" id="amount" placeholder="Например 500" />
+
+            <div style="background:#1f1f1f;padding:18px;border-radius:12px;margin:15px 0;text-align:center;">
+                <strong>Актуальный курс:</strong><br>
+                <span id="current-rate">Загружается...</span>
+            </div>
+
+            <label>Реквизиты для получения:</label>
+            <textarea id="requisites" placeholder="Номер карты, банк, ФИО..."></textarea>
+
+            <button class="create-btn" style="background:#22c55e;color:black;" onclick="createOffer()">Опубликовать</button>
+        </div>
+
+        <!-- Стакан в два столбца -->
+        <div id="book-screen" class="screen">
+            <button onclick="switchScreen('main')" style="background:none;border:1px solid #555;color:#aaa;padding:8px 16px;border-radius:10px;">← Назад</button>
+            <h1>📊 Стакан заявок</h1>
+            <div style="display:flex; gap:12px;">
+                <div style="flex:1; background:#1a1a1a; border-radius:15px; padding:12px;">
+                    <div style="color:#60a5fa; text-align:center; margin-bottom:10px;">🟦 Продать ₽ → €</div>
+                    <div class="order" onclick="startDeal(1)">
+                        <strong>45 000 ₽ → 412 €</strong><br>
+                        <small>109.25 • Тинькофф • ⭐4.9</small>
+                    </div>
+                </div>
+                <div style="flex:1; background:#1a1a1a; border-radius:15px; padding:12px;">
+                    <div style="color:#4ade80; text-align:center; margin-bottom:10px;">🟩 Продать € → ₽</div>
+                    <div class="order" onclick="startDeal(2)">
+                        <strong>800 € → 87 200 ₽</strong><br>
+                        <small>109.00 • Сбер • ⭐5.0</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Мои сделки -->
+        <div id="my-deals-screen" class="screen">
+            <button onclick="switchScreen('main')" style="background:none;border:1px solid #555;color:#aaa;padding:8px 16px;border-radius:10px;">← Назад</button>
+            <h1>📋 Мои сделки</h1>
+            <p style="text-align:center; color:#888; margin-top:40px;">Пока нет активных сделок</p>
+        </div>
+
+        <!-- Оплата комиссии -->
+        <div id="commission-screen" class="screen">
+            <button onclick="switchScreen('book')" style="background:none;border:1px solid #555;color:#aaa;padding:8px 16px;border-radius:10px;">← Назад</button>
+            <h1>Оплата комиссии</h1>
+            <div style="background:#1f1f1f; padding:25px; border-radius:15px; text-align:center; margin:20px 0;">
+                <h2>5€</h2>
+                <p>Комиссия платформы за сделку</p>
+            </div>
+            <button class="create-btn" style="background:#22c55e;color:black;" onclick="payWithStars()">💎 Оплатить Telegram Stars</button>
+            <button class="create-btn" style="background:#8b5cf6;color:white;" onclick="payWithGuarantor()">👤 Оплатить наличными у гаранта</button>
+        </div>
+    </div>
+
+    <!-- Нижняя навигация -->
+    <div class="bottom-nav">
+        <div class="nav-item active" onclick="switchScreen('main')">🏠 Главная</div>
+        <div class="nav-item" onclick="switchScreen('book')">📊 Стакан</div>
+        <div class="nav-item" onclick="switchScreen('my-deals')">📋 Мои сделки</div>
+    </div>
+
+    <script>
+        const tg = window.Telegram.WebApp;
+        tg.ready();
+        tg.expand();
+
+        function switchScreen(screen) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+
+            if (screen === 'main') document.getElementById('main-screen').classList.add('active');
+            else if (screen === 'book') document.getElementById('book-screen').classList.add('active');
+            else if (screen === 'my-deals') document.getElementById('my-deals-screen').classList.add('active');
+
+            const items = document.querySelectorAll('.nav-item');
+            if (screen === 'main') items[0].classList.add('active');
+            else if (screen === 'book') items[1].classList.add('active');
+            else if (screen === 'my-deals') items[2].classList.add('active');
+        }
+
+        function showCreateScreen(mode) {
+            document.getElementById('create-screen').classList.add('active');
+            document.getElementById('main-screen').classList.remove('active');
+        }
+
+        function createOffer() {
+            alert("✅ Объявление опубликовано!");
+            switchScreen('main');
+        }
+
+        function startDeal(id) {
+            document.getElementById('commission-screen').classList.add('active');
+            document.getElementById('book-screen').classList.remove('active');
+        }
+
+        function payWithStars() {
+            alert("💎 Открывается оплата 5€ через Telegram Stars...\n(Для реальной работы нужно настроить бота)");
+            // Здесь будет реальная оплата Stars
+            setTimeout(() => {
+                alert("✅ Оплата прошла успешно!");
+                openDeal();
+            }, 1000);
+        }
+
+        function payWithGuarantor() {
+            alert("👤 Выбрана оплата наличными у гаранта");
+            openDeal();
+        }
+
+        function openDeal() {
+            alert("✅ Сделка открыта!\n\nТеперь можно общаться в чате.");
+        }
+    </script>
+</body>
+</html>
